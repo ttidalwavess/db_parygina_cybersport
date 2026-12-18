@@ -30,4 +30,16 @@ ON players (lower(first_name));
 CREATE INDEX IF NOT EXISTS team_members_covering_idx
 ON team_members (team_id, start_play) INCLUDE (player_id, role_in_team, end_play);
 
+
+CREATE INDEX IF NOT EXISTS players_search_gin_idx
+ON players
+USING GIN (
+    to_tsvector(
+        'simple',
+        coalesce(first_name, '') || ' ' ||
+        coalesce(second_name, '') || ' ' ||
+        coalesce(nickname, '')
+    )
+);
+
 -- ANALYZE team_members;

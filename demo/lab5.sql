@@ -15,6 +15,7 @@ SELECT
 BEGIN;
 DROP INDEX IF EXISTS team_members_role_team_idx;
 DROP INDEX IF EXISTS team_members_team_start_idx;
+DROP INDEX IF EXISTS team_members_covering_idx;
 
 EXPLAIN ANALYZE
 SELECT *
@@ -40,6 +41,7 @@ WHERE role_in_team = 1 AND team_id = 1;
 BEGIN;
 DROP INDEX IF EXISTS team_members_team_start_idx;
 DROP INDEX IF EXISTS team_members_role_team_idx;
+DROP INDEX IF EXISTS team_members_covering_idx;
 
 EXPLAIN ANALYZE
 SELECT *

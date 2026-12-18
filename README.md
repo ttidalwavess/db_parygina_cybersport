@@ -162,6 +162,35 @@ docker compose exec -T db pg_restore -U postgres -d db_cybersport_restore --no-o
 docker compose exec db psql -U postgres -d db_cybersport_restore -c "SELECT count(*) FROM players;"
 ```
 
+## Производительность
+
+Для оценки производительности использовался `EXPLAIN ANALYZE`.
+
+| Запрос                                                        | Индекс                                               | Время до                  | Время после              |
+|---------------------------------------------------------------|------------------------------------------------------|---------------------------|--------------------------|
+| Поиск по роли и команде                                       | `team_members_role_team_idx`                         | Index Only Scan, 1.012 мс | Index Only Scan, 1.012 мс |
+| Поиск по команде и дате начала                                | `team_members_team_start_idx`                        | Index Only Scan, 0.077 мс | Index Only Scan, 0.048 мс |
+| Поиск по дате окончания                                       | `team_members_end_play_idx`                          | Seq Scan, ... мс          | Bitmap Heap Scan, ... мс |
+| * Поиск турниров со статусом `planned`                        | Частичный B-tree `available_to_join_tournaments_idx` | 0,355          | Index Only Scan, 0.066    |
+| * Поиск имени без учёта регистра                              | Функциональный B-tree `team_members_lower_name_idx`  | 0,052          | Index Scan, 0.09          |
+| * Получение данных об игроках команды без обращения к таблице | Покрывающий B-tree (`INCLUDE`) `team_members_covering_idx`|                | Index Only Scan, 0.036    |
+| * Полнотекстовый поиск по данным игрока                       | `players_search_gin_idx`                             |                |                           |
+
+
+### Размеры таблиц и индексов
+
+Размеры получены с помощью `pg_size_pretty`, `pg_relation_size`, `pg_indexes_size` и `pg_total_relation_size`.
+
+| Таблица | Размер таблицы | Размер индексов | Общий размер |
+|---|---|---|---|
+| players | ... | ... | ... |
+| team_members | ... | ... | ... |
+| teams | ... | ... | ... |
+| roles | ... | ... | ... |
+| tournaments | ... | ... | ... |
+| participating_teams | ... | ... | ... |
+
+
 ## Что сделано по лабам
 
 | Лаба | Что сделано | Сценарий |
