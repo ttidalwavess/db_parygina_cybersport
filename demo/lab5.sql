@@ -119,8 +119,18 @@ SELECT
 FROM team_members
 WHERE team_id = 1 AND start_play >= '2020-01-01' AND start_play < '2020-02-01';
 
+-- 13. ** Полнотекстовый поиск через LIKE (без GIN)
+-- expect: plan seq
+EXPLAIN ANALYZE
+SELECT id, first_name, second_name, nickname
+FROM players
+WHERE (
+    coalesce(first_name, '') || ' ' ||
+    coalesce(second_name, '') || ' ' ||
+    coalesce(nickname, '')
+) ILIKE '%John%';
 
--- 13. ** Полнотекстовый поиск через GIN
+-- 14. ** Полнотекстовый поиск через GIN
 -- expect: plan players_search_gin_idx
 SET enable_seqscan = off;
 
@@ -139,7 +149,7 @@ RESET enable_seqscan;
 -- ============================================================
 
 
--- 14. РАЗМЕРЫ ВСЕХ ИНДЕКСОВ team_members
+-- 15. РАЗМЕРЫ ВСЕХ ИНДЕКСОВ team_members
 SELECT
     indexname,
     indexdef,
@@ -149,7 +159,7 @@ WHERE tablename = 'team_members'
 ORDER BY pg_relation_size(indexname::regclass) DESC;
 
 
--- 15. РАЗМЕРЫ ВСЕХ ТАБЛИЦ
+-- 16. РАЗМЕРЫ ВСЕХ ТАБЛИЦ
 SELECT
     relname AS table_name,
     pg_size_pretty(pg_relation_size(oid)) AS table_size,
