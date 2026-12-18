@@ -166,16 +166,15 @@ docker compose exec db psql -U postgres -d db_cybersport_restore -c "SELECT coun
 
 Для оценки производительности использовался `EXPLAIN ANALYZE`.
 
-| Запрос                                                        | Индекс                                               | Время до                  | Время после              |
-|---------------------------------------------------------------|------------------------------------------------------|---------------------------|--------------------------|
-| Поиск по роли и команде                                       | `team_members_role_team_idx`                         | Index Only Scan, 1.012 мс | Index Only Scan, 1.012 мс |
-| Поиск по команде и дате начала                                | `team_members_team_start_idx`                        | Index Only Scan, 0.077 мс | Index Only Scan, 0.048 мс |
-| Поиск по дате окончания                                       | `team_members_end_play_idx`                          | Seq Scan, ... мс          | Bitmap Heap Scan, ... мс |
-| * Поиск турниров со статусом `planned`                        | Частичный B-tree `available_to_join_tournaments_idx` | 0,355          | Index Only Scan, 0.066    |
-| * Поиск имени без учёта регистра                              | Функциональный B-tree `team_members_lower_name_idx`  | 0,052          | Index Scan, 0.09          |
-| * Получение данных об игроках команды без обращения к таблице | Покрывающий B-tree (`INCLUDE`) `team_members_covering_idx`|                | Index Only Scan, 0.036    |
-| * Полнотекстовый поиск по данным игрока                       | `players_search_gin_idx`                             |                |                           |
-
+| Запрос | Индекс | Время до | Время после |
+|---------------------------------------------------------------|------------------------------------------------------|---------------------------|---------------------------|
+| Поиск по роли и команде `WHERE role_in_team = 6 AND team_id = 15` | `team_members_role_team_idx` | Seq Scan, 3.678 мс | Index Scan, 0.016 мс |
+| Поиск по команде и дате начала `WHERE team_id = 4 AND start_play >= '2020-01-01' AND start_play < '2020-02-01'` | `team_members_team_start_idx` | Seq Scan, 4.285 мс | Index Only Scan, 0.367 мс |
+| Поиск по дате окончания `WHERE end_play >= '2024-01-01' AND end_play < '2024-02-01'` | `team_members_end_play_idx` | Seq Scan, 3.929 мс | Bitmap Heap Scan, 0.017 мс |
+| * Поиск турниров со статусом `planned` `WHERE status = 'planned' AND tournament_name = 'Autumn Pro Series'` | Частичный B-tree `available_to_join_tournaments_idx` | — | Index Only Scan, 0.094 мс |
+| * Поиск имени без учёта регистра `WHERE lower(first_name) = 'dylan'` | Функциональный B-tree `team_members_lower_name_idx` | — | Index Scan, 0.344 мс |
+| * Получение данных об игроках команды без обращения к таблице `WHERE team_id = 6 AND start_play >= '2020-01-01' AND start_play < '2020-02-01'` | Покрывающий B-tree (`INCLUDE`) `team_members_covering_idx` | — | Index Only Scan, 0.472 мс |
+| * Полнотекстовый поиск по данным игрока `WHERE to_tsvector('simple', ...) @@ plainto_tsquery('simple', 'John')` | GIN `players_search_gin_idx` | — | Пока не получено |
 
 ### Размеры таблиц и индексов
 
@@ -183,12 +182,12 @@ docker compose exec db psql -U postgres -d db_cybersport_restore -c "SELECT coun
 
 | Таблица | Размер таблицы | Размер индексов | Общий размер |
 |---|---|---|---|
-| players | ... | ... | ... |
-| team_members | ... | ... | ... |
-| teams | ... | ... | ... |
-| roles | ... | ... | ... |
-| tournaments | ... | ... | ... |
-| participating_teams | ... | ... | ... |
+| players | 8208 kB | 23 MB | 31 MB |
+| team_members | 5888 kB | 13 MB | 19 MB |
+| teams | 88 kB | 160 kB | 280 kB |
+| roles | 40 kB  | 80 kB | 144 kB |
+| tournaments | 8192 bytes | 32 kB | 48 kB |
+| participating_teams | 8192 bytes | 16 kB | 32 kB |
 
 
 ## Что сделано по лабам

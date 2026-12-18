@@ -20,7 +20,7 @@ DROP INDEX IF EXISTS team_members_covering_idx;
 EXPLAIN ANALYZE
 SELECT *
 FROM team_members
-WHERE role_in_team = 1 AND team_id = 1;
+WHERE role_in_team = 6 AND team_id = 15;
 
 ROLLBACK;
 
@@ -30,7 +30,7 @@ ROLLBACK;
 EXPLAIN ANALYZE
 SELECT *
 FROM team_members
-WHERE role_in_team = 1 AND team_id = 1;
+WHERE role_in_team = 6 AND team_id = 15;
 
 
 -- ============================================================
@@ -46,7 +46,7 @@ DROP INDEX IF EXISTS team_members_covering_idx;
 EXPLAIN ANALYZE
 SELECT *
 FROM team_members
-WHERE team_id = 1 AND start_play >= '2020-01-01' AND start_play < '2020-02-01';
+WHERE team_id = 4 AND start_play >= '2020-01-01' AND start_play < '2020-02-01';
 
 ROLLBACK;
 
@@ -56,7 +56,7 @@ ROLLBACK;
 EXPLAIN ANALYZE
 SELECT *
 FROM team_members
-WHERE team_id = 1 AND start_play >= '2020-01-01' AND start_play < '2020-02-01';
+WHERE team_id = 4 AND start_play >= '2020-01-01' AND start_play < '2020-02-01';
 
 
 -- ============================================================
@@ -99,13 +99,13 @@ EXPLAIN ANALYZE SELECT * FROM players WHERE nickname LIKE '%player%';
 -- 10. * ЧАСТИЧНЫЙ ИНДЕКС
 -- available_to_join_tournaments_idx
 EXPLAIN ANALYZE
-SELECT tournament_name FROM tournaments WHERE status = 'planned' AND tournament_name = 'Winter Clash';
+SELECT tournament_name FROM tournaments WHERE status = 'planned' AND tournament_name = 'Autumn Pro Series';
 
 
 -- 11. * ФУНКЦИОНАЛЬНЫЙ ИНДЕКС
 -- team_members_lower_name_idx
 EXPLAIN ANALYZE
-SELECT * FROM players WHERE lower(first_name) = 'alex';
+SELECT * FROM players WHERE lower(first_name) = 'dylan';
 
 -- 12. * ПОКРЫВАЮЩИЙ ИНДЕКС И INDEX ONLY SCAN
 -- expect: plan only
@@ -117,7 +117,7 @@ SELECT
     role_in_team,
     end_play
 FROM team_members
-WHERE team_id = 1 AND start_play >= '2020-01-01' AND start_play < '2020-02-01';
+WHERE team_id = 6 AND start_play >= '2020-01-01' AND start_play < '2020-02-01';
 
 -- 13. ** Полнотекстовый поиск через LIKE (без GIN)
 -- expect: plan seq
