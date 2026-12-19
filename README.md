@@ -4,15 +4,15 @@
   2. Заполните разделы ниже под свою тему и удалите этот комментарий.
 -->
 
-# Название проекта
+# Киберспортивная лига
 
-Тема № __: **...**. Одно предложение: какие данные хранит база и кому они нужны.
+База хранит данные о киберспортивных командах, их участниках, турнирах и матчах
 
 | | |
 | --- | --- |
-| Главная таблица | ... |
-| Связь N:M | ... и ... через `...` |
-| Бизнес-правило | ... |
+| Главная таблица | Players |
+| Связь N:M | Players и Teams через `data` |
+| Бизнес-правило | Игрок одновременно только в одной команде |
 | СУБД | PostgreSQL 17 в Docker |
 
 ## Задания курса
@@ -46,28 +46,149 @@ dbcheck run demo/lab1.sql     # сценарий лабы 1
 
 ```mermaid
 erDiagram
-    films ||--o{ sessions : "показывают"
-    halls ||--o{ sessions : "проходит в"
-    sessions ||--o{ tickets : "продано"
-    films ||--o{ film_genres : ""
-    genres ||--o{ film_genres : ""
+    roles ||--o{ team_members : "назначается"
+    teams ||--o{ team_members : "включает"
+    players ||--o{ team_members : "состоит"
+    teams ||--o{ participating_teams : "участвует"
+    tournaments ||--o{ participating_teams : "принимает команды"
+    
 
-    films {
-        int id PK
-        text title
+    roles {
+        integer id PK
+        text role_name UK
     }
-    film_genres {
-        int film_id PK, FK
-        int genre_id PK, FK
+
+    teams {
+        integer id PK
+        text team_name UK
+    }
+
+    players {
+        integer id PK
+        text first_name
+        text second_name
+        text nickname UK
+    }
+
+    team_members {
+        integer player_id PK, FK
+        integer role_in_team PK, FK
+        integer team_id PK, FK
+        date start_play PK
+        date end_play PK
+    }
+
+    tournaments {
+        integer id PK
+        text tournament_name UK
+        date start_day
+        date end_day
+        status tournament_status
+    }
+
+    participating_teams {
+        integer teams_playing PK, FK
+        integer contest_name PK, FK
     }
 ```
-
+Схема базы данных была доведена до 3НФ и следует ее требованиям: данные о командах, игроках, ролях и турнирах хранятся в отдельных таблицах; связующие таблицы содержат внешние ключи и атрибуты, относящиеся к соответствующим связям. Это позволяет избежать избыточного дублирования данных и аномалий при вставке, обновлении и удалении.
 ## Ограничения
 
-| Ограничение | Таблица и колонки | Зачем |
-| --- | --- | --- |
-| `UNIQUE` | ... | ... |
-| `CHECK` | ... | ... |
+| Ограничение | Таблица и колонки                     | Зачем                                                   |
+|-------------|---------------------------------------|---------------------------------------------------------|
+| `NOT NULL`  | roles: `role_name`    | Роль должна иметь название           |
+|             | teams: `team_name`    | Команда должна иметь название           |
+|             | players: `first_name, second_name, nickname`    | Игрок должен иметь непустые имя, фамилию, никнейм           |
+|             | team_members: `player_id, role_in_team, team_id, start_play, end_play`    | База данных должна ссылаться на игроков по `player_id`, иначе она не сможет получить о нем данные           |
+|             | tournaments: `tournament_name, start_day, end_day, status`    | Турнир должен иметь название, даты начала и окончания и статус           |
+|             | participating_teams: `teams_playing, contest_name`    | База данных должна ссылаться на команды и турниры, иначе она не сможет получить о них данные           |
+| `UNIQUE`    | roles - `role_name`                   | Роли не могут дублироваться                             |
+|             | teams - `team_name`                   | Все команды должны быть разные                          |
+|             | players - `nickname`                  | Игрок не должен содержаться в базе больше 1 раза        |
+|             | tournaments - `tournament_name`       | Турниры не должны дублироваться                         |
+| `CHECK`     | team_members: `start_play < end_play` | Старт карьеры не может произойти позже ухода из команды |
+|             | tournaments: `start_day < end_day`    | Турнир не может начаться позже даты окончания           |
+| `FOREIGN KEY` | team_members: `player_id`    | Ссылается на `id` из таблицы `players`           |
+|               | team_members: `role_in_team`    | Ссылается на `id` из таблицы `roles`           |
+|               | team_members: `team_id`    | Ссылается на `id` из таблицы `teams`           |
+|               | participating_teams: `teams_playing`    | Ссылается на `id` из таблицы `teams`           |
+|               | participating_teams: `contest_name`    | Ссылается на `id` из таблицы `tournaments`           |
+
+
+## Гонка (Лабораторная 4)
+
+**Правило:** один игрок не может одновременно играть за две команды в один и тот же период.
+
+**Сценарий `demo/race.sql` (гонка):**
+
+| Шаг | Окно A | Окно B |
+| :---: | :--- | :--- |
+| 1 | `BEGIN`, проверяет: игрок 999 свободен | |
+| 2 | | `BEGIN`, проверяет: игрок 999 свободен |
+| 3 | Добавляет игрока 999 в Team Spirit | |
+| 4 | | Добавляет игрока 999 в OG (не видит незафиксированное изменение окна A) |
+| 5 | `COMMIT` | |
+| 6 | | `COMMIT` |
+
+**Итог:** игрок 999 одновременно в двух командах. Правило нарушено, шаг `[check]` возвращает `false`. Триггеры из лабы 3 не спасают, так как не видят незафиксированные данные соседней сессии.
+
+**Исправление (`demo/race_fixed.sql`):**
+
+| Шаг | Окно A | Окно B |
+| :---: | :--- | :--- |
+| 1 | `BEGIN`, проверяет: игрок 999 свободен | |
+| 2 | | `BEGIN`, проверяет: игрок 999 свободен |
+| 3 | Вставляет игрока 999 в Team Spirit (захватывает `PRIMARY KEY`) | |
+| 4 | | Пытается вставить игрока 999 в OG → **blocked** (ждёт окно A) |
+| 5 | `COMMIT` | |
+| 6 | | Ошибка `UNIQUE` (игрок уже занят). `COMMIT` не проходит |
+
+**Итог:** игрок 999 остаётся только в Team Spirit. Шаг `[check]` возвращает `true`. Уникальный индекс не даёт двум транзакциям записать одного игрока — вторая сессия ждёт завершения первой и получает отказ.
+
+
+## Резервное копирование
+
+Создание дампа базы и восстановление в чистую базу:
+
+```bash
+# 1. Дамп базы db_cybersport
+docker compose exec -T db pg_dump -U postgres -Fc db_cybersport > backup.dump
+
+# 2. Создание чистой БД и восстановление
+docker compose exec db psql -U postgres -d postgres -c "CREATE DATABASE db_cybersport_restore;"
+docker compose exec -T db pg_restore -U postgres -d db_cybersport_restore --no-owner < backup.dump
+
+# 3. Проверка, что данные на месте
+docker compose exec db psql -U postgres -d db_cybersport_restore -c "SELECT count(*) FROM players;"
+```
+
+## Производительность
+
+Для оценки производительности использовался `EXPLAIN ANALYZE`.
+
+| Запрос | Индекс | Время до | Время после |
+|---------------------------------------------------------------|------------------------------------------------------|---------------------------|---------------------------|
+| Поиск по роли и команде `WHERE role_in_team = 6 AND team_id = 15` | `team_members_role_team_idx` | Seq Scan, 3.678 мс | Index Scan, 0.016 мс |
+| Поиск по команде и дате начала `WHERE team_id = 4 AND start_play >= '2020-01-01' AND start_play < '2020-02-01'` | `team_members_team_start_idx` | Seq Scan, 4.285 мс | Index Only Scan, 0.367 мс |
+| Поиск по дате окончания `WHERE end_play >= '2024-01-01' AND end_play < '2024-02-01'` | `team_members_end_play_idx` | Seq Scan, 3.929 мс | Bitmap Heap Scan, 0.017 мс |
+| * Поиск турниров со статусом `planned` `WHERE status = 'planned' AND tournament_name = 'Autumn Pro Series'` | Частичный B-tree `available_to_join_tournaments_idx` | ... | Index Only Scan, 0.094 мс |
+| * Поиск имени без учёта регистра `WHERE lower(first_name) = 'dylan'` | Функциональный B-tree `team_members_lower_name_idx` | ... | Index Scan, 0.344 мс |
+| * Получение данных об игроках команды без обращения к таблице `WHERE team_id = 6 AND start_play >= '2020-01-01' AND start_play < '2020-02-01'` | Покрывающий B-tree (`INCLUDE`) `team_members_covering_idx` | ... | Index Only Scan, 0.472 мс |
+| * Полнотекстовый поиск по данным игрока `WHERE to_tsvector('simple', ...) @@ plainto_tsquery('simple', 'John')` | GIN `players_search_gin_idx` | 167.087 | 6.868 |
+
+### Размеры таблиц и индексов
+
+Размеры получены с помощью `pg_size_pretty`, `pg_relation_size`, `pg_indexes_size` и `pg_total_relation_size`.
+
+| Таблица | Размер таблицы | Размер индексов | Общий размер |
+|---|---|---|---|
+| players | 8208 kB | 23 MB | 31 MB |
+| team_members | 5888 kB | 13 MB | 19 MB |
+| teams | 88 kB | 160 kB | 280 kB |
+| roles | 40 kB  | 80 kB | 144 kB |
+| tournaments | 8192 bytes | 32 kB | 48 kB |
+| participating_teams | 8192 bytes | 16 kB | 32 kB |
+
 
 ## Что сделано по лабам
 
