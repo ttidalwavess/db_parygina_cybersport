@@ -174,7 +174,7 @@ docker compose exec db psql -U postgres -d db_cybersport_restore -c "SELECT coun
 | * Поиск турниров со статусом `planned` `WHERE status = 'planned' AND tournament_name = 'Autumn Pro Series'` | Частичный B-tree `available_to_join_tournaments_idx` | — | Index Only Scan, 0.094 мс |
 | * Поиск имени без учёта регистра `WHERE lower(first_name) = 'dylan'` | Функциональный B-tree `team_members_lower_name_idx` | — | Index Scan, 0.344 мс |
 | * Получение данных об игроках команды без обращения к таблице `WHERE team_id = 6 AND start_play >= '2020-01-01' AND start_play < '2020-02-01'` | Покрывающий B-tree (`INCLUDE`) `team_members_covering_idx` | — | Index Only Scan, 0.472 мс |
-| * Полнотекстовый поиск по данным игрока `WHERE to_tsvector('simple', ...) @@ plainto_tsquery('simple', 'John')` | GIN `players_search_gin_idx` | — | Пока не получено |
+| * Полнотекстовый поиск по данным игрока `WHERE to_tsvector('simple', ...) @@ plainto_tsquery('simple', 'John')` | GIN `players_search_gin_idx` | 167.087 | 6.868 |
 
 ### Размеры таблиц и индексов
 
